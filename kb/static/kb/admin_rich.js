@@ -22,7 +22,11 @@
 
     const quill = new window.Quill(editor, {
       theme: "snow",
-      modules: { toolbar: articleBody ? [...toolbar, ["image"]] : toolbar, table: articleBody },
+      modules: {
+        toolbar: articleBody ? [...toolbar, ["image"]] : toolbar,
+        table: articleBody,
+        history: { delay: 700, maxStack: 200, userOnly: true },
+      },
       formats: articleBody ? [...formats, "image", "table"] : formats,
       placeholder: "Введите текст и выделите фрагмент для форматирования",
     });
@@ -31,6 +35,19 @@
     } else {
       quill.setText(textarea.value);
     }
+    const history = quill.getModule("history");
+    history.clear();
+    quill.root.addEventListener("keydown", (event) => {
+      if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.isComposing) return;
+      const key = event.key.toLowerCase();
+      const undoKey = event.code === "KeyZ" || key === "z";
+      const redoKey = event.code === "KeyY" || key === "y";
+      if (!undoKey && !redoKey) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (redoKey || event.shiftKey) history.redo();
+      else history.undo();
+    }, true);
     textarea.style.display = "none";
     if (articleBody) {
       const picker = document.createElement("input");
