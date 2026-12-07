@@ -100,4 +100,3 @@ docker compose exec -T web python manage.py createinitialrevisions
 printf '%s\n' "$target" >"${deployed_file}.tmp"
 mv "${deployed_file}.tmp" "$deployed_file"
 echo "Deployed ${target:0:12}."
-
