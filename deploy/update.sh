@@ -22,10 +22,37 @@ lock_file="$(git rev-parse --git-path kb-update.lock)"
 exec 9>"$lock_file"
 flock -n 9 || exit 0
 
+wait_for_web() {
+    for _ in {1..30}; do
+        if docker compose exec -T web python -c \
+            'import urllib.request; urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/accounts/login/", headers={"X-Forwarded-Proto": "https"}), timeout=3).close()' \
+            >/dev/null 2>&1; then
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
+deployed_file="$(git rev-parse --git-path kb-deployed-sha)"
+# Recover an existing release before contacting GitHub. Cron must restore a
+# stopped web container even when there is no new release or GitHub is down.
+if [[ -f "$deployed_file" && -z "$(docker compose ps --status running -q web)" ]]; then
+    if [[ -z "$(docker compose ps --status running -q db)" ]]; then
+        echo "The database container is stopped; repair it before starting the site." >&2
+        exit 1
+    fi
+    docker compose up -d web
+    if ! wait_for_web; then
+        echo "The site did not become ready after restart. Review docker compose logs web." >&2
+        exit 1
+    fi
+    echo "Recovered the stopped web container."
+fi
+
 git fetch --no-tags origin production
 target="$(git rev-parse FETCH_HEAD)"
 current="$(git rev-parse HEAD)"
-deployed_file="$(git rev-parse --git-path kb-deployed-sha)"
 last_deployed="$(cat "$deployed_file" 2>/dev/null || true)"
 if [[ "$last_deployed" == "$target" ]]; then
     exit 0
@@ -63,17 +90,7 @@ if [[ "$current" != "$target" ]]; then
 fi
 docker compose up -d --build
 
-ready=0
-for _ in {1..30}; do
-    if docker compose exec -T web python -c \
-        'import urllib.request; urllib.request.urlopen(urllib.request.Request("http://127.0.0.1:8000/accounts/login/", headers={"X-Forwarded-Proto": "https"}), timeout=3).close()' \
-        >/dev/null 2>&1; then
-        ready=1
-        break
-    fi
-    sleep 2
-done
-if [[ "$ready" != 1 ]]; then
+if ! wait_for_web; then
     echo "The new site did not become ready. Review docker compose logs web." >&2
     exit 1
 fi
@@ -83,3 +100,4 @@ docker compose exec -T web python manage.py createinitialrevisions
 printf '%s\n' "$target" >"${deployed_file}.tmp"
 mv "${deployed_file}.tmp" "$deployed_file"
 echo "Deployed ${target:0:12}."
+
