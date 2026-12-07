@@ -13,11 +13,22 @@ from .models import Article, ArticleInlineImage, Attachment, ContentBlock, Secti
 from .rich_text import clean_rich_html
 from .access import editable_section_ids
 from .copying import copy_article_to_section
+from .catalog import SERVICE_NAMES
 from .models import GROUP_EDITORS, GROUP_MANAGERS
 
 
 def scoped_manager(user):
     return user.is_authenticated and not user.is_superuser and not user.groups.filter(name=GROUP_EDITORS).exists() and user.groups.filter(name=GROUP_MANAGERS).exists()
+
+
+def service_site_url(slug):
+    if slug not in SERVICE_NAMES or slug == "1c":
+        return reverse("kb:home")
+    return reverse("kb:service_catalog", args=[slug])
+
+
+def remembered_site_url(request):
+    return service_site_url(request.session.get("kb_admin_service", "1c"))
 
 
 admin.site.site_header = "Управление базой знаний 1С"
@@ -34,6 +45,20 @@ class SectionAdmin(VersionAdmin):
     search_fields = ("title", "description")
     ordering = ("parent__title", "position", "title")
     fields = ("title", "slug", "description", "service_slug", "catalog", "parent", "manager", "audience", "position")
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        section = self.get_object(request, object_id)
+        context = {**(extra_context or {})}
+        if section:
+            context["site_url"] = service_site_url(section.service_slug)
+        return super().change_view(request, object_id, form_url, context)
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"site_url": remembered_site_url(request), **(extra_context or {})})
+
+    def save_model(self, request, obj, form, change):
+        request.session["kb_admin_service"] = obj.service_slug
+        super().save_model(request, obj, form, change)
 
     def formfield_for_foreignkey(self, db_field, request, **kwargs):
         if db_field.name == "manager":
@@ -98,6 +123,18 @@ class ArticleAdmin(VersionAdmin):
         "audience", "status", "position", "created_at", "created_by", "updated_at", "updated_by",
     )
     inlines = [AttachmentInline]
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        article = self.get_object(request, object_id)
+        context = {**(extra_context or {})}
+        if article:
+            context["site_url"] = service_site_url(
+                article.help_for_service or article.section.service_slug
+            )
+        return super().change_view(request, object_id, form_url, context)
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {"site_url": remembered_site_url(request), **(extra_context or {})})
 
     def get_urls(self):
         custom_urls = [
@@ -183,6 +220,7 @@ class ArticleAdmin(VersionAdmin):
             obj.created_by = request.user
         obj.updated_by = request.user
         super().save_model(request, obj, form, change)
+        request.session["kb_admin_service"] = obj.help_for_service or obj.section.service_slug
         if form.pending_inline_images:
             body = obj.body
             for token, file in form.pending_inline_images:
