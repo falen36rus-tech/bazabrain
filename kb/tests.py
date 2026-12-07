@@ -634,6 +634,31 @@ class KnowledgeBaseAccessTests(TestCase):
         self.client.logout()
         self.assertNotContains(self.client.get(article.get_absolute_url()), self.owner.username)
 
+    def test_admin_open_site_follows_edited_service_after_save(self):
+        self.client.force_login(self.owner)
+        section = Section.objects.create(title="График ABD", service_slug="abd-schedule")
+        article = Article.objects.create(title="Работа с графиком", section=section, body="Инструкция")
+        service_url = reverse("kb:service_catalog", args=["abd-schedule"])
+        article_url = reverse("admin:kb_article_change", args=[article.pk])
+        self.assertEqual(self.client.get(article_url).context["site_url"], service_url)
+        self.assertEqual(
+            self.client.get(reverse("admin:kb_section_change", args=[section.pk])).context["site_url"],
+            service_url,
+        )
+        response = self.client.post(article_url, {
+            "section": section.pk, "help_for_service": "", "title": article.title,
+            "slug": article.slug, "body": article.body, "title_size": "normal",
+            "title_alignment": "left", "title_bold": "on", "audience": AUDIENCE_STAFF,
+            "status": Article.PUBLISHED, "position": 0,
+            "attachments-TOTAL_FORMS": 0, "attachments-INITIAL_FORMS": 0,
+            "attachments-MIN_NUM_FORMS": 0, "attachments-MAX_NUM_FORMS": 1000,
+        })
+        self.assertEqual(response.status_code, 302, response.context)
+        self.assertEqual(
+            self.client.get(reverse("admin:kb_article_changelist")).context["site_url"],
+            service_url,
+        )
+
     def test_replaced_files_remain_available_for_revision_recovery(self):
         with tempfile.TemporaryDirectory() as media_root, override_settings(MEDIA_ROOT=media_root):
             block = ContentBlock.objects.create(
