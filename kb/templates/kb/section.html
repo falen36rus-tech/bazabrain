@@ -2,12 +2,21 @@
 {% load static kb_rich %}
 {% block title %}{{ section.title }} · {{ site_name|default:"База знаний 1С" }}{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=2">
 <nav class="breadcrumbs" aria-label="Навигационная цепочка"><a href="{{ home_url }}">{{ catalog_name }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span aria-current="page">{{ section.title }}</span></nav>
 <header class="page-header">
-  <div><span class="eyebrow">Раздел</span><h1>{{ section.title }}</h1>{% if section.description %}<div class="page-lead rich-content">{{ section.description|rich_content:section.description_is_rich }}</div>{% endif %}</div>
+  <div><span class="eyebrow">Раздел</span><h1>{{ section.title }}</h1>{% if section.description and not course %}<div class="page-lead rich-content">{{ section.description|rich_content:section.description_is_rich }}</div>{% endif %}</div>
   {% if can_edit %}<a class="secondary-button" href="{% url 'admin:kb_section_change' section.pk %}">Редактировать раздел</a>{% endif %}
 </header>
+
+{% if course %}
+  <div class="section-course-action"><a class="course-start" href="{% url 'kb:course' course.slug %}">{{ course.course_button_label|default:'Пройти курс' }} <span aria-hidden="true">→</span></a></div>
+  {% if section.description %}
+    <section class="section-overview" aria-labelledby="section-overview-title"><h2 id="section-overview-title">О разделе</h2><div class="prose rich-content">{{ section.description|rich_content:section.description_is_rich }}</div></section>
+  {% elif can_edit %}
+    <p class="section-overview-hint">Общую информацию для посетителей можно добавить в поле «Описание» при редактировании раздела.</p>
+  {% endif %}
+{% endif %}
 
 {% if child_sections %}
   <div class="section-heading-row compact"><div><h2>Подразделы</h2></div></div>
@@ -20,13 +29,6 @@
       {% endif %}
     {% endfor %}
   </div>
-{% endif %}
-
-{% if course %}
-  <section class="course-preview" aria-labelledby="course-preview-title">
-    <div class="course-preview-heading"><div><span class="eyebrow">Видеокурс</span><h2 id="course-preview-title">{{ course.title }}</h2>{% if course.summary %}<div class="page-lead rich-content">{{ course.summary|rich_content:course.summary_is_rich }}</div>{% endif %}</div><a class="course-start" href="{% url 'kb:course' course.slug %}">{{ course.course_button_label|default:'Пройти курс' }} <span aria-hidden="true">→</span></a></div>
-    {% if first_course_step %}<div class="course-preview-content"><div class="video-frame"><video controls preload="none" playsinline aria-label="Первый этап курса: {{ first_course_step.title }}"><source src="{% url 'kb:private_course_video' first_course_step.pk %}" type="{% if first_course_step.video_path|slice:'-5:' == '.webm' %}video/webm{% else %}video/mp4{% endif %}">Ваш браузер не поддерживает видео.</video></div><div class="course-preview-explanation"><strong>{{ first_course_step.title }}</strong><div class="rich-content">{{ first_course_step.explanation|article_body }}</div></div></div>{% endif %}
-  </section>
 {% endif %}
 
 {% if articles %}

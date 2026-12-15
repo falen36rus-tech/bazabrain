@@ -114,7 +114,7 @@ def visible_articles(user, sections=None) -> QuerySet[Article]:
 def navigation_tree(user, sections=None, articles=None):
     sections = catalog_sections(user) if sections is None else sections
     articles = (
-        list(visible_articles(user, sections).select_related(None).only("id", "title", "slug", "section_id", "position"))
+        list(visible_articles(user, sections).filter(is_course=False).select_related(None).only("id", "title", "slug", "section_id", "position"))
         if articles is None else articles
     )
     nodes = {section.pk: {"section": section, "children": [], "articles": []} for section in sections}
@@ -124,6 +124,8 @@ def navigation_tree(user, sections=None, articles=None):
         parent = nodes.get(section.parent_id)
         (parent["children"] if parent else roots).append(node)
     for article in articles:
+        if article.is_course:
+            continue
         if article.section_id in nodes:
             nodes[article.section_id]["articles"].append(article)
     return roots
