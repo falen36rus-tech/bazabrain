@@ -6,7 +6,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const storedTheme = localStorage.getItem('kb-theme') || 'light';
   const today = new Date();
   if (!(today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 15))) {
-    document.querySelectorAll('.holiday-mark').forEach(mark => { mark.hidden = true; });
+    document.querySelectorAll('.holiday-mark, .santa-hat').forEach(mark => { mark.hidden = true; });
   }
   const labels = {
     ru: {directory:'Корпоративный справочник', note:''},

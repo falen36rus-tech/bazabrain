@@ -12,3 +12,27 @@ html[data-theme="dark"] .nav-tree-link,html[data-theme="dark"] .nav-article-link
 html[data-theme="dark"] .search-result-list,html[data-theme="dark"] .attachments ul,html[data-theme="dark"] .login-header,html[data-theme="dark"] .login-card,html[data-theme="dark"] .form-field input,html[data-theme="dark"] .image-open,html[data-theme="dark"] .gallery-controls button{background:#202b3d;color:var(--ink)}
 html[data-theme="dark"] .login-page{background:var(--canvas)}html[data-theme="dark"] .note-block{background:#1b3c40;border-color:#356467}html[data-theme="dark"] .note-block .prose{color:#c8e8e4}html[data-theme="dark"] .kb-article-body th{background:#33465d}
 @media(max-width:750px){.header-actions{gap:7px}.header-language select,.header-theme{height:30px}.header-theme{width:30px}.holiday-mark{display:none}}
+
+/* A softer graphite palette keeps the reading surface distinct from the canvas. */
+html[data-theme="dark"]{--ink:#f3f5f8;--muted:#c0cad6;--soft:#a4b0bf;--line:#45505d;--line-strong:#586676;--surface:#303944;--canvas:#222931;--navy:#d7e7fa;--navy-hover:#fff;--blue:#a9d1ff;--blue-soft:#394d63;--accent:#70d0ca;--accent-soft:#2b5354;--shadow:0 12px 35px rgba(8,15,24,.13)}
+html[data-theme="dark"] .site-header{background:#2d3742;border-bottom-color:#536475}
+html[data-theme="dark"] .site-sidebar{background:#28323c}
+html[data-theme="dark"] .main-content{background:radial-gradient(circle at 75% 0%,#2c3641 0%,var(--canvas) 54%)}
+html[data-theme="dark"] .section-card,html[data-theme="dark"] .subsection-card,html[data-theme="dark"] .article-list,html[data-theme="dark"] .recent-articles a,html[data-theme="dark"] .course-preview,html[data-theme="dark"] .course-main,html[data-theme="dark"] .course-stages,html[data-theme="dark"] .service-help-placeholder,html[data-theme="dark"] .work-in-progress,html[data-theme="dark"] .search-result-list,html[data-theme="dark"] .login-card{background:#303944}
+html[data-theme="dark"] .global-search-form,html[data-theme="dark"] .search-popover,html[data-theme="dark"] .course-controls,html[data-theme="dark"] .empty-state{background:#36414d}
+html[data-theme="dark"] .service-menu summary,html[data-theme="dark"] .service-options,html[data-theme="dark"] .account-popover,html[data-theme="dark"] .header-help,html[data-theme="dark"] .header-language select,html[data-theme="dark"] .header-theme,html[data-theme="dark"] .secondary-button,html[data-theme="dark"] .course-controls button:not(.course-next){background:#394654}
+html[data-theme="dark"] .nav-tree-link,html[data-theme="dark"] .nav-article-link,html[data-theme="dark"] .sidebar-home,html[data-theme="dark"] .nav-tree-toggle,html[data-theme="dark"] .prose,html[data-theme="dark"] .article-summary,html[data-theme="dark"] .page-lead,html[data-theme="dark"] .course-preview-explanation,html[data-theme="dark"] .course-explanation .rich-content{color:#e0e7ef}
+html[data-theme="dark"] .nav-tree-row:hover,html[data-theme="dark"] .nav-article-row:hover,html[data-theme="dark"] .article-list-item:hover,html[data-theme="dark"] .search-result:hover{background:#394959}
+html[data-theme="dark"] .search-submit,html[data-theme="dark"] .header-login,html[data-theme="dark"] .primary-button,html[data-theme="dark"] .course-start,html[data-theme="dark"] .course-controls .course-next{background:#4275ad;border-color:#4275ad;color:#fff}
+html[data-theme="dark"] .search-submit:hover,html[data-theme="dark"] .header-login:hover,html[data-theme="dark"] .primary-button:hover,html[data-theme="dark"] .course-start:hover,html[data-theme="dark"] .course-controls .course-next:hover{background:#5488c0}
+html[data-theme="dark"] .avatar{background:#455f7b;color:#fff}
+html[data-theme="dark"] .course-stage-list button:hover{background:#3b4a58}
+html[data-theme="dark"] .course-stage-number{background:#475969;color:#fff}
+html[data-theme="dark"] .locale-preview-note{background:#354a60;border-color:#607d9b;color:#e3efff}
+
+/* Seasonal cap on the account avatar; theme.js hides it after 15 January. */
+.account-trigger .avatar{position:relative;overflow:visible}
+.santa-hat{position:absolute;z-index:2;left:-5px;top:-11px;width:33px;height:20px;transform:rotate(-17deg);pointer-events:none}
+.santa-hat::before{content:"";position:absolute;left:5px;top:0;width:25px;height:17px;background:#d94148;clip-path:polygon(47% 0,100% 97%,0 97%);border-radius:4px 4px 0 0;filter:drop-shadow(0 1px 1px #8e252b77)}
+.santa-hat::after{content:"";position:absolute;left:1px;bottom:0;width:29px;height:7px;background:#fff9f0;border-radius:8px;box-shadow:0 2px 3px #1b2b3c33}
+.santa-hat i{position:absolute;z-index:1;left:15px;top:-3px;width:8px;height:8px;border-radius:50%;background:#fffaf0;box-shadow:0 1px 2px #1b2b3c44}
