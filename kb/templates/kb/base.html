@@ -4,18 +4,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light">
+  <meta name="color-scheme" content="light dark">
+  <script src="{% static 'kb/theme.js' %}?v=3"></script>
   <title>{% block title %}{{ site_name|default:"База знаний 1С" }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'kb/site.css' %}?v=20261126-service-help">
   <link rel="stylesheet" href="{% static 'kb/theme.css' %}?v=2">
   <script src="{% static 'kb/site.js' %}?v=20261001-tree" defer></script>
-  <script src="{% static 'kb/theme.js' %}?v=1" defer></script>
+  <link rel="stylesheet" href="{% static 'kb/design.css' %}">
+  <script src="{% static 'kb/winter.js' %}" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Перейти к содержимому</a>
   {% block page_layout %}
   <div class="app-shell">
+    <div class="landscape" aria-hidden="true"><canvas id="winter-scene"></canvas><div id="snowfall"></div></div>
     <header class="site-header">
+      <div class="garland" aria-hidden="true"><canvas id="lights"></canvas></div>
       <div class="header-brand">
         <button class="icon-button mobile-menu-button" type="button" aria-label="Открыть разделы" aria-controls="site-sidebar" aria-expanded="false" data-sidebar-toggle>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
@@ -49,7 +53,14 @@
 
       <div class="header-actions">
         <label class="header-language"><span class="sr-only">Язык интерфейса</span><select id="site-language" aria-label="Язык интерфейса"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></label>
-        <button class="header-theme" id="site-theme" type="button" aria-label="Переключить тёмную тему" title="Переключить тёмную тему">◐</button>
+        <details class="appearance">
+          <summary aria-label="Оформление" title="Оформление"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></summary>
+          <div class="appearance-panel">
+            <label>Цветовая тема<select id="site-theme"><option value="light">Светлая</option><option value="dark">Тёмная</option></select></label>
+            <label>Новогоднее оформление<select id="season"><option value="auto">Автоматически</option><option value="on">Включено</option><option value="off">Выключено</option></select></label>
+            <label><input id="snow" type="checkbox"> Падающий снег</label>
+          </div>
+        </details>
         <a class="header-help" href="{% url 'kb:service_help' service_slug|default:'1c' %}" aria-label="Справка по {{ current_service|default:'1С' }}" title="Справка по {{ current_service|default:'1С' }}">?</a>
         {% if user.is_authenticated %}
           <details class="account-menu">
@@ -92,7 +103,7 @@
           <p class="sidebar-empty">Разделы пока не опубликованы.</p>
         {% endif %}
       </nav>
-      <div class="sidebar-bottom">Материалы доступны согласно вашим правам доступа.</div>
+      <div class="sidebar-bottom"><strong id="greeting"></strong>Материалы доступны согласно вашим правам доступа.</div>
     </aside>
 
     <main class="main-content" id="main-content" tabindex="-1">
