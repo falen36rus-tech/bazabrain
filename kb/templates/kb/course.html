@@ -1,0 +1,25 @@
+{% extends 'kb/base.html' %}
+{% load static kb_rich %}
+{% block title %}{{ article.title }} · Видеокурс{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=1">
+<nav class="breadcrumbs" aria-label="Навигационная цепочка"><a href="{% url 'kb:disciplines' %}">Дисциплины</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><a href="{% url 'kb:section' article.section.slug %}">{{ article.section.title }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span aria-current="page">{{ article.title }}</span></nav>
+<header class="course-heading"><div><span class="eyebrow">{{ article.section.title }} · Видеокурс</span><h1>{{ article.title }}</h1>{% if article.summary %}<div class="page-lead rich-content">{{ article.summary|rich_content:article.summary_is_rich }}</div>{% endif %}<p class="course-heading-meta">{{ steps|length }} видеоэтапа · пояснение под каждым видео · проверка знаний в разработке</p></div>{% if can_edit %}<a class="secondary-button" href="{% url 'admin:kb_article_change' article.pk %}">Редактировать курс</a>{% endif %}</header>
+{% if steps %}
+<div class="course-layout" data-course>
+  <div class="course-main">
+    {% for step in steps %}
+      <section class="course-step" data-course-panel="{{ forloop.counter0 }}"{% if not forloop.first %} hidden{% endif %} aria-labelledby="course-step-title-{{ step.pk }}">
+        <div class="course-step-heading"><div><span>Этап {{ forloop.counter }} из {{ steps|length }}</span><h2 id="course-step-title-{{ step.pk }}">{{ step.title }}</h2></div></div>
+        <div class="video-frame"><video controls preload="none" playsinline aria-label="Видео этапа {{ forloop.counter }}: {{ step.title }}"><source src="{% url 'kb:private_course_video' step.pk %}" type="{% if step.video_path|slice:'-5:' == '.webm' %}video/webm{% else %}video/mp4{% endif %}">Ваш браузер не поддерживает воспроизведение видео.</video></div>
+        <div class="course-explanation"><span class="eyebrow">Пояснение к видео</span><div class="prose rich-content">{{ step.explanation|article_body }}</div></div>
+      </section>
+    {% endfor %}
+    <section class="course-step course-test-placeholder" data-course-panel="{{ steps|length }}" hidden aria-labelledby="course-test-title"><span class="eyebrow">Итоговый этап</span><h2 id="course-test-title">Проверка знаний</h2><p>Здесь появится короткий тест по пройденным видеоэтапам. Пока вопросы не настроены, результат курса не оценивается.</p><a class="secondary-button" href="{% url 'kb:section' article.section.slug %}">Вернуться в раздел</a></section>
+    <div class="course-controls"><button type="button" data-course-prev disabled>← Назад</button><span data-course-counter aria-live="polite">Этап 1 из {{ steps|length|add:1 }}</span><button type="button" class="course-next" data-course-next>Следующее видео →</button></div>
+  </div>
+  <aside class="course-stages" aria-label="Этапы курса"><h2>Этапы курса</h2><p>Выберите нужный этап или переходите по порядку.</p><div class="course-progress"><span data-course-progress></span></div><div class="course-stage-list">{% for step in steps %}<button type="button" data-course-step="{{ forloop.counter0 }}" class="{% if forloop.first %}is-current{% endif %}"{% if forloop.first %} aria-current="step"{% endif %}><span class="course-stage-number">{{ forloop.counter }}</span><span>{{ step.title }}<small>Видео и пояснение</small></span></button>{% endfor %}<button type="button" data-course-step="{{ steps|length }}"><span class="course-stage-number">✓</span><span>Проверка знаний<small>Тест появится позже</small></span></button></div></aside>
+</div>
+<script src="{% static 'kb/course.js' %}?v=1" defer></script>
+{% else %}<div class="empty-state"><h2>Видеоэтапы пока не добавлены</h2><p>Редактор может выбрать ролики с сетевого диска в карточке курса.</p></div>{% endif %}
+{% endblock %}

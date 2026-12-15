@@ -27,11 +27,68 @@ from .models import (
     ArticleInlineImage,
     Attachment,
     ContentBlock,
+    CourseStep,
     Section,
 )
 from .rutube import embed_url
 from .rich_text import clean_rich_html, rich_plain_text
 from .admin_rich import ArticleRichForm, ContentBlockRichForm, SectionRichForm
+
+
+@override_settings(SECURE_SSL_REDIRECT=False)
+class DisciplineCourseTests(TestCase):
+    def setUp(self):
+        self.video_dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.video_dir.cleanup)
+        self.settings_override = override_settings(VIDEO_LIBRARY_ROOT=self.video_dir.name)
+        self.settings_override.enable()
+        self.addCleanup(self.settings_override.disable)
+        self.discipline = Section.objects.create(title="Электрика", catalog="discipline")
+        self.subsection = Section.objects.create(title="Кабельные линии", catalog="discipline", parent=self.discipline)
+        self.course = Article.objects.create(
+            section=self.subsection, title="Внесение данных", status=Article.PUBLISHED,
+            is_course=True, course_button_label="Курс по электрике",
+        )
+        Path(self.video_dir.name, "lesson.mp4").write_bytes(b"video-content")
+        self.step = CourseStep.objects.create(
+            article=self.course, title="Открыть реестр", video_path="lesson.mp4",
+            explanation="<p>Проверьте проект.</p>",
+        )
+
+    def test_public_course_tiles_preview_and_steps(self):
+        landing = self.client.get(reverse("kb:disciplines"))
+        self.assertContains(landing, "Электрика")
+        discipline = self.client.get(self.discipline.get_absolute_url())
+        self.assertContains(discipline, "Кабельные линии")
+        subsection = self.client.get(self.subsection.get_absolute_url())
+        self.assertContains(subsection, "Курс по электрике")
+        course = self.client.get(reverse("kb:course", args=[self.course.slug]))
+        self.assertContains(course, "Открыть реестр")
+        self.assertContains(course, "Проверка знаний")
+        self.assertContains(course, 'id="site-language"')
+        self.assertRedirects(self.client.get(self.course.get_absolute_url().replace("/courses/", "/articles/")), self.course.get_absolute_url())
+
+    def test_video_range_and_private_access(self):
+        url = reverse("kb:private_course_video", args=[self.step.pk])
+        response = self.client.get(url, HTTP_RANGE="bytes=0-4")
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(b"".join(response.streaming_content), b"video")
+        self.course.audience = AUDIENCE_DEVELOPER
+        self.course.save(update_fields=["audience"])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        self.assertEqual(self.client.get(reverse("kb:course", args=[self.course.slug])).status_code, 404)
+
+    def test_empty_course_not_public(self):
+        self.step.delete()
+        self.assertEqual(self.client.get(reverse("kb:course", args=[self.course.slug])).status_code, 404)
+
+    def test_editor_can_see_step_fields(self):
+        admin = get_user_model().objects.create_superuser("course-admin", "course@example.com", "test-password")
+        self.client.force_login(admin)
+        response = self.client.get(reverse("admin:kb_article_change", args=[self.course.pk]))
+        self.assertContains(response, "Видеоэтапы")
+        self.assertContains(response, "lesson.mp4")
+        self.assertContains(response, "Текст кнопки курса")
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)

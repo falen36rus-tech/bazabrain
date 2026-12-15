@@ -7,7 +7,9 @@
   <meta name="color-scheme" content="light">
   <title>{% block title %}{{ site_name|default:"База знаний 1С" }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'kb/site.css' %}?v=20261126-service-help">
+  <link rel="stylesheet" href="{% static 'kb/theme.css' %}?v=1">
   <script src="{% static 'kb/site.js' %}?v=20261001-tree" defer></script>
+  <script src="{% static 'kb/theme.js' %}?v=1" defer></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
   <a class="skip-link" href="#main-content">Перейти к содержимому</a>
@@ -20,7 +22,7 @@
         </button>
         <a class="brand-link" href="{{ home_url }}" aria-label="На главную страницу">
           <span class="brand-mark" aria-hidden="true"><span></span><span></span><span></span><span></span></span>
-          <span class="brand-copy"><strong>{{ site_name|default:"База знаний 1С" }}</strong><small>Корпоративный справочник</small></span>
+          <span class="brand-copy"><strong>{{ site_name|default:"База знаний 1С" }}</strong><small data-i18n="directory">Корпоративный справочник</small></span><span class="holiday-mark" aria-hidden="true">❄</span>
         </a>
         <details class="service-menu">
           <summary aria-label="Выбрать сервис">Сервисы <svg class="service-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7.5 5 5 5-5"/></svg></summary>
@@ -46,6 +48,8 @@
       </div>
 
       <div class="header-actions">
+        <label class="header-language"><span class="sr-only">Язык интерфейса</span><select id="site-language" aria-label="Язык интерфейса"><option value="ru">RU</option><option value="en">EN</option><option value="zh">中文</option></select></label>
+        <button class="header-theme" id="site-theme" type="button" aria-label="Переключить тёмную тему" title="Переключить тёмную тему">◐</button>
         <a class="header-help" href="{% url 'kb:service_help' service_slug|default:'1c' %}" aria-label="Справка по {{ current_service|default:'1С' }}" title="Справка по {{ current_service|default:'1С' }}">?</a>
         {% if user.is_authenticated %}
           <details class="account-menu">
@@ -92,7 +96,7 @@
     </aside>
 
     <main class="main-content" id="main-content" tabindex="-1">
-      <div class="content-container">{% block content %}{% endblock %}</div>
+      <div class="content-container"><p class="locale-preview-note" id="locale-preview-note" hidden></p>{% block content %}{% endblock %}</div>
     </main>
   </div>
   {% endblock %}

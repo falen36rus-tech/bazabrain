@@ -11,7 +11,7 @@ from django.urls import reverse
 from .access import catalog_sections, filled_article_filter, navigation_tree, visible_articles
 from .access import editable_section_ids
 from .catalog import SERVICES, SERVICE_NAMES
-from .models import GROUP_EDITORS, Article, ArticleInlineImage, Attachment, ContentBlock
+from .models import GROUP_EDITORS, Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep
 from .rich_text import rich_plain_text
 from .search import search_articles, search_sections
 from .video_library import VIDEO_TYPES, video_path
@@ -98,11 +98,14 @@ def section_detail(request, slug):
     service_sections = [item for item in sections if item.service_slug == section.service_slug and item.catalog == section.catalog]
     articles = list(visible_articles(request.user, service_sections).filter(section_id=section.pk))
     context = base_context(request, sections=service_sections, service_slug=section.service_slug, catalog=section.catalog)
+    course = next((item for item in articles if item.is_course and item.course_steps.exists()), None)
     context.update(
         section=section,
         current_section=section,
         child_sections=[item for item in service_sections if item.parent_id == section.pk],
-        articles=articles,
+        articles=[item for item in articles if item != course],
+        course=course,
+        first_course_step=course.course_steps.first() if course else None,
         can_edit=section.pk in editable_section_ids(request.user),
     )
     return render(request, "kb/section.html", context)
@@ -110,6 +113,8 @@ def section_detail(request, slug):
 
 def article_detail(request, slug):
     article = get_object_or_404(visible_articles(request.user), slug=slug)
+    if article.is_course:
+        return redirect("kb:course", slug=article.slug)
     blocks = list(article.blocks.all())
     galleries = {}
     for block in blocks:
@@ -140,6 +145,22 @@ def article_detail(request, slug):
         ),
     )
     return render(request, "kb/article.html", context)
+
+
+def course_detail(request, slug):
+    article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
+    steps = list(article.course_steps.all())
+    if not steps and not request.user.is_staff:
+        raise Http404
+    context = base_context(request, service_slug="1c", catalog="discipline")
+    context.update(
+        article=article,
+        steps=steps,
+        current_article=article,
+        current_section=article.section,
+        can_edit=article.section_id in editable_section_ids(request.user),
+    )
+    return render(request, "kb/course.html", context)
 
 
 def search(request):
@@ -248,6 +269,23 @@ def private_video(request, pk):
             raise Http404 from exc
     else:
         raise Http404
+    return stream_video(request, video, size, content_type)
+
+
+def private_course_video(request, pk):
+    step = get_object_or_404(CourseStep.objects.select_related("article"), pk=pk)
+    if not visible_articles(request.user).filter(pk=step.article_id, is_course=True).exists():
+        raise Http404
+    try:
+        path = video_path(step.video_path)
+        video = path.open("rb")
+        size = path.stat().st_size
+    except (ValidationError, FileNotFoundError, OSError) as exc:
+        raise Http404 from exc
+    return stream_video(request, video, size, VIDEO_TYPES[path.suffix.lower()])
+
+
+def stream_video(request, video, size, content_type):
     range_header = request.headers.get("Range", "")
     if not range_header:
         response = FileResponse(video, content_type=content_type)

@@ -40,6 +40,7 @@ def filled_article_filter():
         | ~Q(network_video_path="")
         | Q(blocks__isnull=False, body_is_rich=False)
         | Q(attachments__isnull=False)
+        | Q(is_course=True, course_steps__isnull=False)
     )
 
 
