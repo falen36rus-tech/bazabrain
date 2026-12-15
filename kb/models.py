@@ -125,6 +125,8 @@ class Article(models.Model):
     summary_is_rich = models.BooleanField(default=False, editable=False)
     body = models.TextField("Содержимое статьи", blank=True)
     body_is_rich = models.BooleanField(default=False, editable=False)
+    is_course = models.BooleanField("Видеокурс", default=False, help_text="Показывать статью как последовательность видеоэтапов в дисциплине.")
+    course_button_label = models.CharField("Текст кнопки курса", max_length=80, blank=True, default="Пройти курс")
     title_alignment = models.CharField(
         "Выравнивание заголовка", max_length=10, default="left",
         choices=[("left", "Слева"), ("center", "По центру"), ("right", "Справа"), ("justify", "По ширине")],
@@ -168,6 +170,7 @@ class Article(models.Model):
         verbose_name_plural = "Статьи"
         ordering = ["position", "title"]
         constraints = [
+            models.UniqueConstraint(fields=["section"], condition=models.Q(is_course=True), name="kb_one_course_per_section"),
             models.UniqueConstraint(
                 fields=["help_for_service"], condition=~models.Q(help_for_service=""),
                 name="kb_one_help_article_per_service",
@@ -178,7 +181,7 @@ class Article(models.Model):
         return self.title
 
     def get_absolute_url(self):
-        return reverse("kb:article", args=[self.slug])
+        return reverse("kb:course" if self.is_course else "kb:article", args=[self.slug])
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -187,6 +190,8 @@ class Article(models.Model):
 
     def clean(self):
         super().clean()
+        if self.is_course and (not self.section_id or self.section.catalog != "discipline"):
+            raise ValidationError({"is_course": "Видеокурс должен находиться в подразделе дисциплины."})
         if not self.section_id and not self.help_for_service:
             raise ValidationError({"section": "Выберите раздел для обычной статьи или сервис для общей справки."})
         if self.help_for_service:
@@ -225,9 +230,33 @@ class Article(models.Model):
         ]
         pieces += list(self.blocks.exclude(caption="").values_list("caption", flat=True))
         pieces += list(self.attachments.values_list("title", flat=True))
+        pieces += list(self.course_steps.values_list("title", flat=True))
+        pieces += [rich_plain_text(text) for text in self.course_steps.exclude(explanation="").values_list("explanation", flat=True)]
         self.search_text = "\n".join(pieces)
         self.updated_at = timezone.now()
         self.save(update_fields=["search_text", "updated_at"])
+
+
+class CourseStep(models.Model):
+    article = models.ForeignKey(Article, related_name="course_steps", on_delete=models.CASCADE)
+    title = models.CharField("Название этапа", max_length=200)
+    video_path = models.CharField("Видео с сетевого диска", max_length=500)
+    explanation = models.TextField("Пояснение под видео", blank=True)
+    position = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Видеоэтап"
+        verbose_name_plural = "Видеоэтапы курса"
+        ordering = ["position", "pk"]
+
+    def __str__(self):
+        return self.title
+
+    def clean(self):
+        super().clean()
+        if self.video_path:
+            from .video_library import video_path
+            video_path(self.video_path)
 
 
 class ArticleInlineImage(models.Model):

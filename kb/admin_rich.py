@@ -10,7 +10,7 @@ import re
 import uuid
 from PIL import Image, UnidentifiedImageError
 
-from .models import Article, ContentBlock, Section, validate_upload_size
+from .models import Article, ContentBlock, CourseStep, Section, validate_upload_size
 from .rich_text import clean_rich_html, rich_plain_text
 
 
@@ -85,7 +85,8 @@ class ArticleRichForm(RichTextFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields["body"].widget.attrs["data-kb-original-rich"] = "1" if self.instance.body_is_rich or self.data.get(f"{self.add_prefix('body')}__rich") == "1" else "0"
+        if "body" in self.fields:
+            self.fields["body"].widget.attrs["data-kb-original-rich"] = "1" if self.instance.body_is_rich or self.data.get(f"{self.add_prefix('body')}__rich") == "1" else "0"
         from .video_library import available_videos
         names = available_videos()
         current = self.instance.network_video_path
@@ -100,7 +101,7 @@ class ArticleRichForm(RichTextFormMixin, forms.ModelForm):
         cleaned = super().clean()
         self.pending_inline_images = []
         raw = cleaned.get("body") or ""
-        if self.data.get(f"{self.add_prefix('body')}__rich") == "1" or self.instance.body_is_rich:
+        if "body" in self.fields and (self.data.get(f"{self.add_prefix('body')}__rich") == "1" or self.instance.body_is_rich):
             def capture(match):
                 _, encoded = match.group(1), match.group(2)
                 try:
@@ -136,6 +137,27 @@ class ArticleRichForm(RichTextFormMixin, forms.ModelForm):
         model = Article
         fields = "__all__"
         widgets = {"summary": RichTextWidget, "body": RichTextWidget(attrs={"data-kb-article-body": "1"})}
+
+
+class CourseStepForm(forms.ModelForm):
+    video_path = forms.ChoiceField(label="Видео с сетевого диска")
+
+    class Meta:
+        model = CourseStep
+        fields = "__all__"
+        widgets = {"explanation": RichTextWidget}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        from .video_library import available_videos
+        names = available_videos()
+        current = self.instance.video_path
+        if current and current not in names:
+            names.insert(0, current)
+        self.fields["video_path"].choices = [("", "Выберите видео")] + [(name, name) for name in names]
+
+    def clean_explanation(self):
+        return clean_rich_html(self.cleaned_data["explanation"])
 
 
 class ContentBlockRichForm(RichTextFormMixin, forms.ModelForm):

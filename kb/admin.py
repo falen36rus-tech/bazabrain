@@ -8,8 +8,8 @@ from django.urls import path, reverse
 from django.utils.html import format_html
 from reversion.admin import VersionAdmin
 
-from .admin_rich import ArticleRichForm, ContentBlockRichForm, PrivateImageInput, SectionRichForm
-from .models import Article, ArticleInlineImage, Attachment, ContentBlock, Section
+from .admin_rich import ArticleRichForm, ContentBlockRichForm, CourseStepForm, PrivateImageInput, SectionRichForm
+from .models import Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep, Section
 from .rich_text import clean_rich_html
 from .access import editable_section_ids
 from .copying import copy_article_to_section
@@ -107,6 +107,15 @@ class AttachmentInline(admin.StackedInline):
     verbose_name_plural = "Файлы для скачивания"
 
 
+class CourseStepInline(admin.StackedInline):
+    model = CourseStep
+    form = CourseStepForm
+    extra = 1
+    fields = ("position", "title", "video_path", "explanation")
+    verbose_name = "Видеоэтап"
+    verbose_name_plural = "Видеоэтапы — ролик и пояснение под ним"
+
+
 @admin.register(Article)
 class ArticleAdmin(VersionAdmin):
     form = ArticleRichForm
@@ -119,10 +128,17 @@ class ArticleAdmin(VersionAdmin):
     readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
     fields = (
         "section", "help_for_service", "title", ("title_size", "title_alignment"),
-        ("title_bold", "title_italic"), "network_video_path", "slug", "summary", "body",
+        ("title_bold", "title_italic"), "is_course", "course_button_label", "network_video_path", "slug", "summary", "body",
         "audience", "status", "position", "created_at", "created_by", "updated_at", "updated_by",
     )
     inlines = [AttachmentInline]
+
+    def get_fields(self, request, obj=None):
+        fields = super().get_fields(request, obj)
+        return [field for field in fields if field not in {"network_video_path", "body"}] if obj and obj.is_course else fields
+
+    def get_inlines(self, request, obj):
+        return [CourseStepInline, AttachmentInline] if obj and obj.is_course else [AttachmentInline]
 
     def change_view(self, request, object_id, form_url="", extra_context=None):
         article = self.get_object(request, object_id)
