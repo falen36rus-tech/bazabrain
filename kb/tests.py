@@ -56,12 +56,18 @@ class DisciplineCourseTests(TestCase):
         )
 
     def test_public_course_tiles_preview_and_steps(self):
+        self.subsection.description = "<p>Общие сведения о кабельных линиях.</p>"
+        self.subsection.description_is_rich = True
+        self.subsection.save(update_fields=["description", "description_is_rich"])
         landing = self.client.get(reverse("kb:disciplines"))
         self.assertContains(landing, "Электрика")
         discipline = self.client.get(self.discipline.get_absolute_url())
         self.assertContains(discipline, "Кабельные линии")
         subsection = self.client.get(self.subsection.get_absolute_url())
         self.assertContains(subsection, "Курс по электрике")
+        self.assertContains(subsection, "Общие сведения о кабельных линиях.")
+        self.assertNotContains(subsection, reverse("kb:private_course_video", args=[self.step.pk]))
+        self.assertNotContains(subsection, "Пояснение к видео")
         course = self.client.get(reverse("kb:course", args=[self.course.slug]))
         self.assertContains(course, "Открыть реестр")
         self.assertContains(course, "Проверка знаний")

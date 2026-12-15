@@ -105,7 +105,6 @@ def section_detail(request, slug):
         child_sections=[item for item in service_sections if item.parent_id == section.pk],
         articles=[item for item in articles if item != course],
         course=course,
-        first_course_step=course.course_steps.first() if course else None,
         can_edit=section.pk in editable_section_ids(request.user),
     )
     return render(request, "kb/section.html", context)
