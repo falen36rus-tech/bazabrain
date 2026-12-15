@@ -1,0 +1,92 @@
+:root{--ink:#10244a;--navy:#113572;--blue:#1257bb;--canvas:#eff5fe;--line:#d5e1f3;--soft:#516a8b;--panel:#fff;--lift:0 6px 16px #1638650d,0 2px 4px #16386509}
+html[data-theme=dark]{--panel:#293544;--soft:#b6c8de;--lift:0 6px 18px #09142733}
+.app-shell{isolation:isolate}
+.landscape,.garland,.landscape *,.garland *{pointer-events:none}
+.landscape{position:fixed;inset:0;z-index:-1;overflow:hidden;background:linear-gradient(125deg,var(--surface),var(--canvas) 80%)}
+.landscape:after{content:"";position:absolute;inset:0;background:url(waves.svg) right bottom/ min(70vw,1250px) auto no-repeat;opacity:.72}
+[data-theme=dark] .landscape:after{opacity:.13}
+html[data-theme=dark] .main-content{background:transparent}
+html[data-theme=dark] .breadcrumbs a{color:var(--soft)}
+html[data-theme=dark] .global-search input::placeholder{color:#c1d1e4}
+@media(min-width:1221px){.global-search{width:min(calc(100% - 32px),740px)}}
+.section-card:only-child{width:min(410px,100%);grid-column:1/-1}
+.site-header{box-shadow:0 2px 9px #0f325910}
+.header-actions{gap:10px;padding-right:18px}
+.appearance summary{display:grid;place-items:center;cursor:pointer;width:35px;height:35px;background:var(--panel);border-radius:8px;border:1px solid var(--line-strong);color:var(--ink);list-style:none}
+.appearance summary::-webkit-details-marker{display:none}
+.appearance svg{width:20px;height:20px}
+.appearance-panel{position:absolute;right:14px;top:calc(100% + 7px);display:grid;gap:16px;width:min(280px,94vw);padding:20px;box-shadow:0 14px 36px #071d4730;border:1px solid var(--line-strong);border-radius:14px;color:var(--ink);background:var(--panel);font-size:14px;z-index:10}
+.appearance-panel select{display:block;width:100%;margin-top:7px;border-radius:7px;border:1px solid var(--line-strong);padding:8px;background:var(--panel);color:inherit}
+.appearance-panel input{accent-color:#196cc9}
+.site-header :is(summary:not(.account-trigger),.header-help,.header-language select),.secondary-button{box-shadow:var(--lift)}
+html[data-theme=dark] .eyebrow{color:var(--blue)}
+html[data-theme=dark] .catalog-tabs a{color:var(--ink)}
+html[data-theme=dark] .account-popover a:hover{color:#14284b}
+.site-header .avatar{border-radius:50%}
+.sidebar-eyebrow,.sidebar-group-label,.sidebar-bottom,.brand-copy small{color:var(--soft)}
+.catalog-tabs a{font-size:14px;padding-block:12px}
+.nav-folder-icon svg path:first-child{fill:#2081ed}
+.nav-folder-icon svg path:last-child{fill:#339dff}
+.nav-tree-row:has(.is-active),.catalog-tabs a[aria-current=page]{background:var(--blue-soft);border-radius:9px}
+.section-card,.subsection-card{position:relative;box-shadow:var(--lift);border-radius:16px;overflow-wrap:anywhere;transition:box-shadow .2s,transform .2s}
+.section-card-title{font-size:18px}
+.section-card-description,.section-card-footer{font-size:13px}
+.section-card-icon,.subsection-icon{color:var(--blue)}
+.section-card:hover,.subsection-card:hover{transform:translateY(-3px);box-shadow:0 8px 26px #217ad52b;border-color:#79b8e8}
+.app-shell :focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+#lights,#winter-scene{width:100%;height:100%;display:block}
+.garland,#greeting,.holiday-mark,.santa-hat,#snowfall{display:none}
+html:not([data-winter=true]) #winter-scene{display:none}
+html[data-winter=true]{--canvas:#dceeff;--line:#adc8e5;--line-strong:#91b3da;--soft:#3b5c82;--muted:#36547b;--glass:#f8fbffcf;--rim:#fff;--sky:#c3defb;--horizon:#f8fbff;--tab:#b5dbff;--glow:#68bafa80}
+html[data-theme=dark][data-winter=true]{--ink:#f2f7ff;--blue:#99d6ff;--navy:#e0f2ff;--soft:#c3d9f3;--muted:#c0d7f0;--line:#395a80;--line-strong:#577da8;--panel:#14284b;--glass:#142d50db;--rim:#689acb;--sky:#06132a;--horizon:#315785;--tab:#24548b;--glow:#409fff77;--blue-soft:#234a77}
+[data-winter=true] .landscape{background:radial-gradient(ellipse at 70% 85%,var(--horizon),transparent 65%),linear-gradient(var(--sky),var(--horizon))}
+[data-winter=true] .landscape:after{display:none}
+[data-winter=true] .garland{display:block;position:absolute;inset:auto 0 -49px;height:60px;z-index:-1}
+[data-winter=true] .site-header{background:linear-gradient(105deg,#132f54,#386ea3 60%,#143157);border-color:#dceeff}
+[data-theme=dark][data-winter=true] .site-header{background:linear-gradient(105deg,#030d21,#14284b,#07152a)}
+[data-winter=true] .site-header :is(.brand-copy strong,.brand-copy small,.account-trigger,.mobile-menu-button){color:white}
+[data-winter=true] .site-header :is(summary:not(.account-trigger),.header-help,.header-language select){background:#12325788;color:white;border-color:#ffffff75}
+[data-winter=true] .header-language option{background:var(--panel);color:var(--ink)}
+[data-winter=true] .global-search-form{border-color:#bedfff;box-shadow:0 0 14px #9cd6ff88}
+[data-winter=true] .brand-mark span:first-child,[data-winter=true] .brand-mark span:last-child{background:white}
+[data-winter=true] :is(.santa-hat,.holiday-mark){display:block}
+[data-winter=true] .brand-mark:before{content:"";position:absolute;width:35px;height:23px;background:url(cap.svg) center/contain no-repeat;top:-16px;left:-9px}
+html[data-winter=true] .site-sidebar{background:linear-gradient(var(--glass),var(--glass)),var(--sky);padding-top:47px;border-color:var(--rim)}
+[data-winter=true] .nav-folder-icon{position:relative}
+[data-winter=true] .nav-folder-icon:after{content:"";position:absolute;left:1px;top:1px;width:87%;height:6px;box-shadow:0 1px 3px #548cc9;background:#fff;border-radius:7px 8px 4px 3px;transform:rotate(7deg)}
+[data-winter=true] :is(.catalog-tabs a[aria-current=page],.nav-tree-row:has(.is-active)){background:linear-gradient(110deg,var(--glass),var(--tab));box-shadow:inset 0 0 0 1px var(--rim),0 0 13px var(--glow);color:var(--ink)}
+[data-winter=true] .nav-tree-link.is-active{background:transparent;color:var(--ink)}
+html[data-winter=true] :is(.section-card,.subsection-card){background:linear-gradient(130deg,var(--glass),color-mix(in srgb,var(--tab) 47%,var(--glass)));border-color:var(--rim);box-shadow:inset 0 0 16px var(--glow),0 6px 21px #1256a62b;overflow:hidden}
+[data-winter=true] .section-card:after{content:"";position:absolute;inset:0;pointer-events:none;background:url(frost.svg) right top/105px auto no-repeat;opacity:.74}
+[data-winter=true] :is(.section-card,.subsection-card):hover{box-shadow:0 0 25px var(--glow),inset 0 0 24px var(--glow)}
+[data-winter=true] .section-card-icon{border:1px solid var(--rim);box-shadow:0 0 12px var(--glow)}
+[data-winter=true] #greeting{display:block;font-size:16px;margin-bottom:12px;color:var(--ink)}
+.main-content:has(.article-layout,.course-layout,.prose,.search-result-list,table) .content-container{background:var(--panel);padding:clamp(14px,2vw,32px);border-radius:16px;box-shadow:var(--lift)}
+.app-shell:has(.article-layout,.course-layout,.prose,.search-result-list,table,.section-card:nth-child(5)) :is(#winter-scene,.landscape:after,#snowfall){opacity:.22}
+html[data-theme=dark] :is(.section-card-title,.section-heading-row h2,.breadcrumbs span,.course-quiz-option,.course-result,.course-test-placeholder,.nav-tree-link,.page-lead){color:var(--ink)}
+html[data-theme=dark] :is(.secondary-button,.service-options,.account-popover,.course-stages,.course-main,.work-in-progress,.section-overview){background:var(--panel);color:var(--ink)}
+html[data-theme=dark] .course-main .course-next{background:#265e98;color:#fff}
+[data-snow=true] #snowfall{display:block}
+[data-snow=true] #snowfall i{position:absolute;top:-10px;background:white;border-radius:50%;box-shadow:0 0 5px white;animation:drift linear infinite}
+@keyframes drift{from{transform:translate(-3vw,0)}to{transform:translate(4vw,105vh)}}
+[data-winter=true] #lights{animation:glow 4s ease-in-out infinite alternate}
+@keyframes glow{to{opacity:.78}}
+[data-paused] :is(#lights,#snowfall i){animation-play-state:paused}
+@media(min-width:921px) and (max-width:1220px){:root{--sidebar-width:320px}.header-actions{gap:6px;padding-right:8px}.account-name,.brand-copy small,.holiday-mark{display:none!important}.header-brand{padding-inline:16px 8px}.brand-copy strong{max-width:130px}}
+@media(max-width:920px){.header-actions{padding:0;gap:6px}.global-search{min-width:0}.header-brand .brand-copy{display:none}}
+@media(max-width:720px){
+ :root{--header-height:110px}
+ .site-header{display:grid;grid-template-columns:1fr auto;grid-template-rows:55px 45px;padding:0 9px 10px;gap:0}
+ .site-header .header-brand{padding:0;gap:5px}
+ .global-search{grid-row:2;grid-column:1/-1;width:100%}
+ .header-actions{gap:4px;margin-left:6px}
+ .header-actions :is(.header-help,.header-language select,.appearance summary,.header-login){min-width:28px;padding:4px}
+ .header-brand .service-menu summary{font-size:0;padding:4px;gap:0}
+ .site-header .holiday-mark,.site-header .brand-copy{display:none}
+ .appearance-panel{top:52px}
+ [data-winter=true] .main-content{padding-top:40px}
+ .main-content{overflow-wrap:anywhere}
+}
+@media(max-width:380px){.header-brand .brand-link{display:none}}
+@media(max-height:760px),(max-width:920px){[data-winter=true] #greeting{display:none}}
+@media(prefers-reduced-motion:reduce){[data-winter=true] #lights,[data-snow=true] #snowfall i{animation:none}#snowfall{display:none!important}.section-card:hover,.subsection-card:hover{transform:none}}
