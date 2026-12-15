@@ -127,6 +127,10 @@ class Article(models.Model):
     body_is_rich = models.BooleanField(default=False, editable=False)
     is_course = models.BooleanField("Видеокурс", default=False, help_text="Показывать статью как последовательность видеоэтапов в дисциплине.")
     course_button_label = models.CharField("Текст кнопки курса", max_length=80, blank=True, default="Пройти курс")
+    course_pass_percent = models.PositiveSmallIntegerField("Проходной балл, %", default=80)
+    course_time_limit = models.PositiveSmallIntegerField("Время теста, минут", default=15, help_text="0 — без ограничения времени.")
+    course_shuffle_questions = models.BooleanField("Перемешивать вопросы", default=False)
+    course_shuffle_answers = models.BooleanField("Перемешивать ответы", default=False)
     title_alignment = models.CharField(
         "Выравнивание заголовка", max_length=10, default="left",
         choices=[("left", "Слева"), ("center", "По центру"), ("right", "Справа"), ("justify", "По ширине")],
@@ -190,6 +194,8 @@ class Article(models.Model):
 
     def clean(self):
         super().clean()
+        if not 1 <= self.course_pass_percent <= 100:
+            raise ValidationError({"course_pass_percent": "Укажите значение от 1 до 100."})
         if self.is_course and (not self.section_id or self.section.catalog != "discipline"):
             raise ValidationError({"is_course": "Видеокурс должен находиться в подразделе дисциплины."})
         if not self.section_id and not self.help_for_service:
@@ -257,6 +263,63 @@ class CourseStep(models.Model):
         if self.video_path:
             from .video_library import video_path
             video_path(self.video_path)
+
+
+class CourseQuestion(models.Model):
+    SINGLE = "single"
+    MULTIPLE = "multiple"
+    BOOLEAN = "boolean"
+    KINDS = [(SINGLE, "Один правильный ответ"), (MULTIPLE, "Несколько правильных ответов"), (BOOLEAN, "Верно / неверно")]
+    article = models.ForeignKey(Article, related_name="course_questions", on_delete=models.CASCADE, verbose_name="Курс")
+    text = models.TextField("Вопрос")
+    kind = models.CharField("Тип вопроса", max_length=12, choices=KINDS, default=SINGLE)
+    image = models.ImageField("Скриншот", upload_to=image_upload_path, blank=True, validators=[validate_upload_size])
+    explanation = models.TextField("Пояснение после теста", blank=True)
+    position = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Вопрос теста"
+        verbose_name_plural = "Вопросы теста"
+        ordering = ["position", "pk"]
+
+    def __str__(self):
+        return self.text[:100]
+
+    def clean(self):
+        super().clean()
+        if self.article_id and not self.article.is_course:
+            raise ValidationError({"article": "Вопрос можно добавить только к видеокурсу."})
+
+
+class CourseAnswer(models.Model):
+    question = models.ForeignKey(CourseQuestion, related_name="options", on_delete=models.CASCADE, verbose_name="Вопрос")
+    text = models.CharField("Ответ", max_length=500)
+    is_correct = models.BooleanField("Правильный", default=False)
+    position = models.PositiveIntegerField("Порядок", default=0)
+
+    class Meta:
+        verbose_name = "Вариант ответа"
+        verbose_name_plural = "Варианты ответа"
+        ordering = ["position", "pk"]
+
+    def __str__(self):
+        return self.text
+
+
+class CourseAttempt(models.Model):
+    article = models.ForeignKey(Article, related_name="course_attempts", on_delete=models.CASCADE, verbose_name="Курс")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name="kb_course_attempts", on_delete=models.CASCADE, verbose_name="Пользователь")
+    score = models.PositiveSmallIntegerField("Результат, %")
+    correct_count = models.PositiveIntegerField("Правильных ответов")
+    total_count = models.PositiveIntegerField("Всего вопросов")
+    passed = models.BooleanField("Пройден")
+    answers = models.JSONField("Ответы", default=list)
+    created_at = models.DateTimeField("Завершён", auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Результат теста"
+        verbose_name_plural = "Результаты тестов"
+        ordering = ["-created_at"]
 
 
 class ArticleInlineImage(models.Model):

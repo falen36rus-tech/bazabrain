@@ -28,6 +28,9 @@ from .models import (
     Attachment,
     ContentBlock,
     CourseStep,
+    CourseQuestion,
+    CourseAnswer,
+    CourseAttempt,
     Section,
 )
 from .rutube import embed_url
@@ -97,6 +100,73 @@ class DisciplineCourseTests(TestCase):
         self.assertContains(response, "Видеоэтапы")
         self.assertContains(response, "lesson.mp4")
         self.assertContains(response, "Текст кнопки курса")
+
+    def make_question(self):
+        question = CourseQuestion.objects.create(article=self.course, text="Какой пункт открыть?", explanation="Откройте реестр.")
+        correct = CourseAnswer.objects.create(question=question, text="Реестр", is_correct=True)
+        CourseAnswer.objects.create(question=question, text="Архив")
+        return question, correct
+
+    def test_guest_finishes_without_result_or_saved_attempt(self):
+        question, correct = self.make_question()
+        page = self.client.get(self.course.get_absolute_url())
+        self.assertContains(page, "Какой пункт открыть?")
+        self.assertNotContains(page, "Откройте реестр.")
+        self.client.post(reverse("kb:course_quiz_start", args=[self.course.slug]))
+        response = self.client.post(reverse("kb:course_quiz_submit", args=[self.course.slug]), {f"q_{question.pk}": correct.pk}, follow=True)
+        self.assertContains(response, "обратитесь к своему руководителю")
+        self.assertNotContains(response, 'class="course-result-score"')
+        self.assertEqual(CourseAttempt.objects.count(), 0)
+
+    def test_registered_result_is_saved_and_private(self):
+        question, correct = self.make_question()
+        user = get_user_model().objects.create_user("student", password="example-password")
+        self.client.force_login(user)
+        self.client.post(reverse("kb:course_quiz_start", args=[self.course.slug]))
+        response = self.client.post(reverse("kb:course_quiz_submit", args=[self.course.slug]), {f"q_{question.pk}": correct.pk}, follow=True)
+        self.assertContains(response, "Тест пройден")
+        attempt = CourseAttempt.objects.get()
+        self.assertEqual(attempt.score, 100)
+        self.assertTrue(attempt.passed)
+        self.assertContains(response, "Откройте реестр.")
+        self.client.logout()
+        self.assertEqual(self.client.get(reverse("kb:course_quiz_result", args=[attempt.pk])).status_code, 404)
+
+    def test_server_rejects_expired_timer(self):
+        question, correct = self.make_question()
+        user = get_user_model().objects.create_user("late-student", password="example-password")
+        self.client.force_login(user)
+        self.client.post(reverse("kb:course_quiz_start", args=[self.course.slug]))
+        session = self.client.session
+        session[f"kb_quiz_started_{self.course.pk}"] = 1
+        session.save()
+        response = self.client.post(reverse("kb:course_quiz_submit", args=[self.course.slug]), {f"q_{question.pk}": correct.pk})
+        self.assertIn("quiz=expired", response.url)
+        self.assertEqual(CourseAttempt.objects.count(), 0)
+
+    def test_multiple_answers_require_exact_set_and_attempts_are_private(self):
+        question = CourseQuestion.objects.create(article=self.course, text="Какие действия нужны?", kind=CourseQuestion.MULTIPLE)
+        first = CourseAnswer.objects.create(question=question, text="Открыть", is_correct=True)
+        second = CourseAnswer.objects.create(question=question, text="Проверить", is_correct=True)
+        CourseAnswer.objects.create(question=question, text="Удалить")
+        user = get_user_model().objects.create_user("student-one", password="example-password")
+        other = get_user_model().objects.create_user("student-two", password="example-password")
+        self.client.force_login(user)
+        self.client.post(reverse("kb:course_quiz_start", args=[self.course.slug]))
+        self.client.post(reverse("kb:course_quiz_submit", args=[self.course.slug]), {f"q_{question.pk}": [first.pk, second.pk]})
+        attempt = CourseAttempt.objects.get()
+        self.assertEqual(attempt.score, 100)
+        self.client.force_login(other)
+        self.assertEqual(self.client.get(reverse("kb:course_quiz_result", args=[attempt.pk])).status_code, 404)
+
+    def test_timer_survives_reopening_test(self):
+        self.make_question()
+        url = reverse("kb:course_quiz_start", args=[self.course.slug])
+        first = self.client.post(url).json()["remaining"]
+        started = self.client.session[f"kb_quiz_started_{self.course.pk}"]
+        second = self.client.post(url).json()["remaining"]
+        self.assertLessEqual(second, first)
+        self.assertEqual(self.client.session[f"kb_quiz_started_{self.course.pk}"], started)
 
 
 @override_settings(SECURE_SSL_REDIRECT=False)

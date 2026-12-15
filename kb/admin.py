@@ -2,6 +2,7 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
+from django.forms.models import BaseInlineFormSet
 from django.http import HttpResponseRedirect
 from django.shortcuts import render
 from django.urls import path, reverse
@@ -9,7 +10,7 @@ from django.utils.html import format_html
 from reversion.admin import VersionAdmin
 
 from .admin_rich import ArticleRichForm, ContentBlockRichForm, CourseStepForm, PrivateImageInput, SectionRichForm
-from .models import Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep, Section
+from .models import Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep, CourseQuestion, CourseAnswer, CourseAttempt, Section
 from .rich_text import clean_rich_html
 from .access import editable_section_ids
 from .copying import copy_article_to_section
@@ -116,6 +117,82 @@ class CourseStepInline(admin.StackedInline):
     verbose_name_plural = "Видеоэтапы — ролик и пояснение под ним"
 
 
+class CourseAnswerFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+        if any(self.errors):
+            return
+        options = [form.cleaned_data for form in self.forms if form.cleaned_data and not form.cleaned_data.get("DELETE")]
+        correct = sum(bool(option.get("is_correct")) for option in options)
+        if len(options) < 2:
+            raise forms.ValidationError("Добавьте хотя бы два варианта ответа.")
+        if self.instance.kind in {CourseQuestion.SINGLE, CourseQuestion.BOOLEAN} and correct != 1:
+            raise forms.ValidationError("Отметьте ровно один правильный ответ.")
+        if self.instance.kind == CourseQuestion.MULTIPLE and not 1 <= correct < len(options):
+            raise forms.ValidationError("Отметьте правильные и неправильные варианты.")
+        if self.instance.kind == CourseQuestion.BOOLEAN and len(options) != 2:
+            raise forms.ValidationError("Для вопроса «Верно / неверно» нужны ровно два варианта.")
+
+
+class CourseAnswerInline(admin.TabularInline):
+    model = CourseAnswer
+    formset = CourseAnswerFormSet
+    extra = 2
+    fields = ("position", "text", "is_correct")
+
+
+@admin.register(CourseQuestion)
+class CourseQuestionAdmin(admin.ModelAdmin):
+    list_display = ("text", "article", "kind", "position")
+    list_filter = ("article", "kind")
+    search_fields = ("text", "article__title")
+    fields = ("article", "position", "kind", "text", "image", "explanation")
+    inlines = [CourseAnswerInline]
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        return queryset.filter(article__section_id__in=editable_section_ids(request.user)) if scoped_manager(request.user) else queryset
+
+    def formfield_for_foreignkey(self, db_field, request, **kwargs):
+        if db_field.name == "article":
+            queryset = Article.objects.filter(is_course=True)
+            if scoped_manager(request.user):
+                queryset = queryset.filter(section_id__in=editable_section_ids(request.user))
+            kwargs["queryset"] = queryset
+        return super().formfield_for_foreignkey(db_field, request, **kwargs)
+
+    def has_add_permission(self, request):
+        return super().has_add_permission(request) and (not scoped_manager(request.user) or bool(editable_section_ids(request.user)))
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or not scoped_manager(request.user) or obj.article.section_id in editable_section_ids(request.user))
+
+    def has_delete_permission(self, request, obj=None):
+        return self.has_change_permission(request, obj)
+
+
+@admin.register(CourseAttempt)
+class CourseAttemptAdmin(admin.ModelAdmin):
+    list_display = ("user", "article", "score", "passed", "created_at")
+    list_filter = ("passed", "article", "created_at")
+    search_fields = ("user__username", "article__title")
+    readonly_fields = ("article", "user", "score", "correct_count", "total_count", "passed", "answers", "created_at")
+    fields = readonly_fields
+
+    def get_queryset(self, request):
+        queryset = super().get_queryset(request)
+        return queryset.filter(article__section_id__in=editable_section_ids(request.user)) if scoped_manager(request.user) else queryset
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return super().has_change_permission(request, obj) and (obj is None or not scoped_manager(request.user) or obj.article.section_id in editable_section_ids(request.user))
+
+    def has_delete_permission(self, request, obj=None):
+        return request.user.is_superuser
+
+
 @admin.register(Article)
 class ArticleAdmin(VersionAdmin):
     form = ArticleRichForm
@@ -128,14 +205,29 @@ class ArticleAdmin(VersionAdmin):
     readonly_fields = ("created_at", "updated_at", "created_by", "updated_by")
     fields = (
         "section", "help_for_service", "title", ("title_size", "title_alignment"),
-        ("title_bold", "title_italic"), "is_course", "course_button_label", "network_video_path", "slug", "summary", "body",
+        ("title_bold", "title_italic"), "is_course", "course_button_label", "course_pass_percent", "course_time_limit",
+        ("course_shuffle_questions", "course_shuffle_answers"), "course_questions_link", "network_video_path", "slug", "summary", "body",
         "audience", "status", "position", "created_at", "created_by", "updated_at", "updated_by",
     )
     inlines = [AttachmentInline]
 
     def get_fields(self, request, obj=None):
         fields = super().get_fields(request, obj)
-        return [field for field in fields if field not in {"network_video_path", "body"}] if obj and obj.is_course else fields
+        course_fields = {"course_pass_percent", "course_time_limit", "course_shuffle_questions", "course_shuffle_answers", "course_questions_link"}
+        if obj and obj.is_course:
+            return [field for field in fields if field not in {"network_video_path", "body"}]
+        return [field for field in fields if field not in course_fields]
+
+    def get_readonly_fields(self, request, obj=None):
+        return (*super().get_readonly_fields(request, obj), "course_questions_link")
+
+    @admin.display(description="Вопросы теста")
+    def course_questions_link(self, obj):
+        if not obj or not obj.pk:
+            return "Сначала сохраните курс."
+        url = reverse("admin:kb_coursequestion_changelist")
+        add_url = reverse("admin:kb_coursequestion_add")
+        return format_html('<a href="{}?article__id__exact={}">Открыть вопросы</a> · <a href="{}?article={}">Добавить вопрос</a>', url, obj.pk, add_url, obj.pk)
 
     def get_inlines(self, request, obj):
         return [CourseStepInline, AttachmentInline] if obj and obj.is_course else [AttachmentInline]

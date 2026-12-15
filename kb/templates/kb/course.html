@@ -2,9 +2,10 @@
 {% load static kb_rich %}
 {% block title %}{{ article.title }} · Видеокурс{% endblock %}
 {% block content %}
-<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=1">
+<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=2">
 <nav class="breadcrumbs" aria-label="Навигационная цепочка"><a href="{% url 'kb:disciplines' %}">Дисциплины</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><a href="{% url 'kb:section' article.section.slug %}">{{ article.section.title }}</a><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><span aria-current="page">{{ article.title }}</span></nav>
-<header class="course-heading"><div><span class="eyebrow">{{ article.section.title }} · Видеокурс</span><h1>{{ article.title }}</h1>{% if article.summary %}<div class="page-lead rich-content">{{ article.summary|rich_content:article.summary_is_rich }}</div>{% endif %}<p class="course-heading-meta">{{ steps|length }} видеоэтапа · пояснение под каждым видео · проверка знаний в разработке</p></div>{% if can_edit %}<a class="secondary-button" href="{% url 'admin:kb_article_change' article.pk %}">Редактировать курс</a>{% endif %}</header>
+<header class="course-heading"><div><span class="eyebrow">{{ article.section.title }} · Видеокурс</span><h1>{{ article.title }}</h1>{% if article.summary %}<div class="page-lead rich-content">{{ article.summary|rich_content:article.summary_is_rich }}</div>{% endif %}<p class="course-heading-meta">{{ steps|length }} видеоэтапа · пояснение под каждым видео{% if quiz_questions %} · {{ quiz_questions|length }} вопросов в итоговом тесте{% endif %}</p></div>{% if can_edit %}<a class="secondary-button" href="{% url 'admin:kb_article_change' article.pk %}">Редактировать курс</a>{% endif %}</header>
+{% if recent_attempts %}<div class="course-history"><strong>Мои результаты</strong>{% for attempt in recent_attempts %}<a href="{% url 'kb:course_quiz_result' attempt.pk %}">{{ attempt.created_at|date:'d.m.Y H:i' }} · {{ attempt.score }}% · {% if attempt.passed %}пройден{% else %}не пройден{% endif %}</a>{% endfor %}</div>{% endif %}
 {% if steps %}
 <div class="course-layout" data-course>
   <div class="course-main">
@@ -15,11 +16,30 @@
         <div class="course-explanation"><span class="eyebrow">Пояснение к видео</span><div class="prose rich-content">{{ step.explanation|article_body }}</div></div>
       </section>
     {% endfor %}
-    <section class="course-step course-test-placeholder" data-course-panel="{{ steps|length }}" hidden aria-labelledby="course-test-title"><span class="eyebrow">Итоговый этап</span><h2 id="course-test-title">Проверка знаний</h2><p>Здесь появится короткий тест по пройденным видеоэтапам. Пока вопросы не настроены, результат курса не оценивается.</p><a class="secondary-button" href="{% url 'kb:section' article.section.slug %}">Вернуться в раздел</a></section>
+    <section class="course-step course-test-placeholder" data-course-panel="{{ steps|length }}" hidden aria-labelledby="course-test-title"><span class="eyebrow">Итоговый этап</span><h2 id="course-test-title">Проверка знаний</h2>
+      {% if quiz_questions %}
+      <p>Ответьте на все вопросы. Проходной балл — {{ article.course_pass_percent }}%. {% if article.course_time_limit %}Время — {{ article.course_time_limit }} мин.{% else %}Время не ограничено.{% endif %}</p>
+      {% if quiz_error %}<p class="course-quiz-error" role="alert">Время теста истекло. Начните новую попытку.</p>{% endif %}
+      <form method="post" action="{% url 'kb:course_quiz_submit' article.slug %}" data-quiz data-start-url="{% url 'kb:course_quiz_start' article.slug %}" novalidate>{% csrf_token %}
+        <div class="course-quiz-top"><strong data-quiz-counter>Вопрос 1 из {{ quiz_questions|length }}</strong><span data-quiz-timer aria-live="off">{% if article.course_time_limit %}{{ article.course_time_limit }}:00{% endif %}</span></div>
+        {% for question, options in quiz_questions %}
+        <fieldset class="course-quiz-question" data-quiz-question{% if not forloop.first %} hidden{% endif %}>
+          <legend>{{ question.text }}</legend>
+          {% if question.image %}<img class="course-quiz-image" src="{% url 'kb:private_course_question_image' question.pk %}" alt="Иллюстрация к вопросу">{% endif %}
+          <p class="course-quiz-kind">{% if question.kind == 'multiple' %}Выберите все правильные ответы{% else %}Выберите один ответ{% endif %}</p>
+          {% for option in options %}<label class="course-quiz-option"><input type="{% if question.kind == 'multiple' %}checkbox{% else %}radio{% endif %}" name="q_{{ question.pk }}" value="{{ option.pk }}"><span>{{ option.text }}</span></label>{% endfor %}
+        </fieldset>
+        {% endfor %}
+        <p class="course-quiz-error" data-quiz-error role="alert" hidden>Выберите ответ, прежде чем продолжить.</p>
+        <div class="course-quiz-actions"><button type="button" data-quiz-prev hidden>← Предыдущий вопрос</button><button type="button" class="course-next" data-quiz-next>Следующий вопрос →</button><button type="submit" class="course-next" data-quiz-submit hidden>Завершить тест</button></div>
+      </form>
+      <div class="course-quiz-expired" data-quiz-expired hidden><p>Время теста истекло. Ответы не отправлены.</p><button type="button" class="course-next" data-quiz-restart>Начать новую попытку</button></div>
+      {% else %}<p>Вопросы ещё не добавлены. После их публикации здесь появится тест.</p><a class="secondary-button" href="{% url 'kb:section' article.section.slug %}">Вернуться в раздел</a>{% endif %}
+    </section>
     <div class="course-controls"><button type="button" data-course-prev disabled>← Назад</button><span data-course-counter aria-live="polite">Этап 1 из {{ steps|length|add:1 }}</span><button type="button" class="course-next" data-course-next>Следующее видео →</button></div>
   </div>
-  <aside class="course-stages" aria-label="Этапы курса"><h2>Этапы курса</h2><p>Выберите нужный этап или переходите по порядку.</p><div class="course-progress"><span data-course-progress></span></div><div class="course-stage-list">{% for step in steps %}<button type="button" data-course-step="{{ forloop.counter0 }}" class="{% if forloop.first %}is-current{% endif %}"{% if forloop.first %} aria-current="step"{% endif %}><span class="course-stage-number">{{ forloop.counter }}</span><span>{{ step.title }}<small>Видео и пояснение</small></span></button>{% endfor %}<button type="button" data-course-step="{{ steps|length }}"><span class="course-stage-number">✓</span><span>Проверка знаний<small>Тест появится позже</small></span></button></div></aside>
+  <aside class="course-stages" aria-label="Этапы курса"><h2>Этапы курса</h2><p>Выберите нужный этап или переходите по порядку.</p><div class="course-progress"><span data-course-progress></span></div><div class="course-stage-list">{% for step in steps %}<button type="button" data-course-step="{{ forloop.counter0 }}" class="{% if forloop.first %}is-current{% endif %}"{% if forloop.first %} aria-current="step"{% endif %}><span class="course-stage-number">{{ forloop.counter }}</span><span>{{ step.title }}<small>Видео и пояснение</small></span></button>{% endfor %}<button type="button" data-course-step="{{ steps|length }}"><span class="course-stage-number">✓</span><span>Проверка знаний<small>{% if quiz_questions %}{{ quiz_questions|length }} вопросов{% else %}Вопросы готовятся{% endif %}</small></span></button></div></aside>
 </div>
-<script src="{% static 'kb/course.js' %}?v=1" defer></script>
+<script src="{% static 'kb/course.js' %}?v=2" defer></script>
 {% else %}<div class="empty-state"><h2>Видеоэтапы пока не добавлены</h2><p>Редактор может выбрать ролики с сетевого диска в карточке курса.</p></div>{% endif %}
 {% endblock %}

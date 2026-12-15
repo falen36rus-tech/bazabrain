@@ -1,0 +1,27 @@
+{% extends 'kb/base.html' %}
+{% load static %}
+{% block title %}Результат теста · {{ article.title }}{% endblock %}
+{% block content %}
+<link rel="stylesheet" href="{% static 'kb/course.css' %}?v=2">
+<nav class="breadcrumbs" aria-label="Навигационная цепочка"><a href="{% url 'kb:disciplines' %}">Дисциплины</a> › <a href="{% url 'kb:section' article.section.slug %}">{{ article.section.title }}</a> › <a href="{{ article.get_absolute_url }}">{{ article.title }}</a></nav>
+<div class="course-result">
+  {% if guest_complete %}
+    <span class="eyebrow">Тест завершён</span>
+    <h1>Спасибо, что прошли курс</h1>
+    <p>Результат тестирования доступен только пользователям с учётной записью. Чтобы сохранять результаты и отслеживать обучение, обратитесь к своему руководителю за доступом к базе знаний.</p>
+    <p>После входа вы сможете пройти тест снова и увидеть оценку, правильные ответы и пояснения.</p>
+    <a class="course-start" href="{% url 'login' %}?next={{ article.get_absolute_url }}">Войти в учётную запись</a>
+  {% else %}
+    <span class="eyebrow">Результат теста</span>
+    <h1>{% if attempt.passed %}Тест пройден{% else %}Попробуйте ещё раз{% endif %}</h1>
+    <p class="course-result-score">{{ attempt.score }}% · {{ attempt.correct_count }} из {{ attempt.total_count }} правильных ответов</p>
+    <p>Для прохождения требуется {{ article.course_pass_percent }}%. Результат сохранён в вашей учётной записи.</p>
+    <div class="course-result-details"><h2>Разбор ответов</h2>
+      {% for detail in attempt.answers %}
+      <section class="course-result-answer"><h3>{{ forloop.counter }}. {{ detail.question }}</h3><p>{% if detail.is_correct %}✓ Верно{% else %}✗ Неверно{% endif %}</p><p><strong>Ваш ответ:</strong> {{ detail.selected|join:', ' }}</p>{% if not detail.is_correct %}<p><strong>Правильный ответ:</strong> {{ detail.correct|join:', ' }}</p>{% endif %}{% if detail.explanation %}<p>{{ detail.explanation }}</p>{% endif %}</section>
+      {% endfor %}
+    </div>
+  {% endif %}
+  <a class="secondary-button" href="{{ article.get_absolute_url }}">Вернуться к курсу</a>
+</div>
+{% endblock %}

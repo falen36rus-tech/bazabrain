@@ -85,6 +85,10 @@ class ArticleRichForm(RichTextFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        if not self.instance.is_course:
+            for name in ("course_pass_percent", "course_time_limit"):
+                if name in self.fields:
+                    self.fields[name].required = False
         if "body" in self.fields:
             self.fields["body"].widget.attrs["data-kb-original-rich"] = "1" if self.instance.body_is_rich or self.data.get(f"{self.add_prefix('body')}__rich") == "1" else "0"
         from .video_library import available_videos
@@ -99,6 +103,11 @@ class ArticleRichForm(RichTextFormMixin, forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        if not cleaned.get("is_course"):
+            if "course_pass_percent" in self.fields:
+                cleaned["course_pass_percent"] = cleaned.get("course_pass_percent") or 80
+            if "course_time_limit" in self.fields and cleaned.get("course_time_limit") is None:
+                cleaned["course_time_limit"] = 15
         self.pending_inline_images = []
         raw = cleaned.get("body") or ""
         if "body" in self.fields and (self.data.get(f"{self.add_prefix('body')}__rich") == "1" or self.instance.body_is_rich):

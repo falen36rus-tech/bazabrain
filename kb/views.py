@@ -1,17 +1,20 @@
 import mimetypes
 import re
+import random
 from pathlib import Path
 
 from django.db.models import Q
 from django.core.exceptions import ValidationError
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
 from django.urls import reverse
 
 from .access import catalog_sections, filled_article_filter, navigation_tree, visible_articles
 from .access import editable_section_ids
 from .catalog import SERVICES, SERVICE_NAMES
-from .models import GROUP_EDITORS, Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep
+from .models import GROUP_EDITORS, Article, ArticleInlineImage, Attachment, ContentBlock, CourseStep, CourseQuestion, CourseAttempt
 from .rich_text import rich_plain_text
 from .search import search_articles, search_sections
 from .video_library import VIDEO_TYPES, video_path
@@ -151,6 +154,15 @@ def course_detail(request, slug):
     steps = list(article.course_steps.all())
     if not steps and not request.user.is_staff:
         raise Http404
+    questions = list(article.course_questions.prefetch_related("options"))
+    if article.course_shuffle_questions:
+        random.shuffle(questions)
+    quiz_questions = []
+    for question in questions:
+        options = list(question.options.all())
+        if article.course_shuffle_answers:
+            random.shuffle(options)
+        quiz_questions.append((question, options))
     context = base_context(request, service_slug="1c", catalog="discipline")
     context.update(
         article=article,
@@ -158,8 +170,98 @@ def course_detail(request, slug):
         current_article=article,
         current_section=article.section,
         can_edit=article.section_id in editable_section_ids(request.user),
+        quiz_questions=quiz_questions,
+        quiz_error=request.GET.get("quiz") == "expired",
+        recent_attempts=CourseAttempt.objects.filter(article=article, user=request.user).order_by("-created_at")[:5] if request.user.is_authenticated else [],
     )
     return render(request, "kb/course.html", context)
+
+
+def quiz_session_key(article):
+    return f"kb_quiz_started_{article.pk}"
+
+
+@require_POST
+def course_quiz_start(request, slug):
+    article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
+    if not article.course_questions.exists():
+        raise Http404
+    key = quiz_session_key(article)
+    if request.POST.get("restart") == "1" or key not in request.session:
+        request.session[key] = timezone.now().timestamp()
+    elapsed = timezone.now().timestamp() - request.session[key]
+    remaining = max(0, round(article.course_time_limit * 60 - elapsed)) if article.course_time_limit else None
+    return JsonResponse({"remaining": remaining})
+
+
+@require_POST
+def course_quiz_submit(request, slug):
+    article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
+    questions = list(article.course_questions.prefetch_related("options"))
+    if not questions:
+        raise Http404
+    key = quiz_session_key(article)
+    started = request.session.get(key)
+    if started is None:
+        return redirect(f"{article.get_absolute_url()}?quiz=expired")
+    if article.course_time_limit and timezone.now().timestamp() - started > article.course_time_limit * 60:
+        return redirect(f"{article.get_absolute_url()}?quiz=expired")
+    details = []
+    correct_count = 0
+    for question in questions:
+        options = list(question.options.all())
+        selected_raw = request.POST.getlist(f"q_{question.pk}")
+        try:
+            selected = {int(value) for value in selected_raw}
+        except ValueError:
+            return HttpResponse("Некорректный ответ.", status=400)
+        valid = {option.pk for option in options}
+        if not selected or not selected <= valid or (question.kind != CourseQuestion.MULTIPLE and len(selected) != 1):
+            return HttpResponse("Ответьте на все вопросы.", status=400)
+        right = {option.pk for option in options if option.is_correct}
+        is_correct = selected == right
+        correct_count += is_correct
+        details.append({
+            "question": question.text,
+            "selected": [option.text for option in options if option.pk in selected],
+            "correct": [option.text for option in options if option.pk in right],
+            "explanation": question.explanation,
+            "is_correct": is_correct,
+        })
+    del request.session[key]
+    if not request.user.is_authenticated:
+        return redirect("kb:course_quiz_guest_complete", slug=article.slug)
+    score = round(correct_count * 100 / len(questions))
+    attempt = CourseAttempt.objects.create(
+        article=article, user=request.user, score=score, correct_count=correct_count,
+        total_count=len(questions), passed=score >= article.course_pass_percent, answers=details,
+    )
+    return redirect("kb:course_quiz_result", pk=attempt.pk)
+
+
+def course_quiz_guest_complete(request, slug):
+    article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
+    context = base_context(request, service_slug="1c", catalog="discipline")
+    context.update(article=article, guest_complete=True)
+    return render(request, "kb/course_result.html", context)
+
+
+def course_quiz_result(request, pk):
+    if not request.user.is_authenticated:
+        raise Http404
+    attempt = get_object_or_404(CourseAttempt.objects.select_related("article", "article__section"), pk=pk, user=request.user)
+    if not visible_articles(request.user).filter(pk=attempt.article_id).exists():
+        raise Http404
+    context = base_context(request, service_slug="1c", catalog="discipline")
+    context.update(article=attempt.article, attempt=attempt)
+    return render(request, "kb/course_result.html", context)
+
+
+def private_course_question_image(request, pk):
+    question = get_object_or_404(CourseQuestion.objects.select_related("article"), pk=pk)
+    if not visible_articles(request.user).filter(pk=question.article_id, is_course=True).exists() or not question.image:
+        raise Http404
+    return FileResponse(question.image.open("rb"), content_type=mimetypes.guess_type(question.image.name)[0] or "application/octet-stream")
 
 
 def search(request):
