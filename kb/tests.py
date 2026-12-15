@@ -79,6 +79,8 @@ class DisciplineCourseTests(TestCase):
         self.assertEqual(self.client.get(reverse("kb:course", args=[self.course.slug])).status_code, 404)
 
     def test_empty_course_not_public(self):
+        self.course.summary = "Описание курса"
+        self.course.save(update_fields=["summary"])
         self.step.delete()
         self.assertEqual(self.client.get(reverse("kb:course", args=[self.course.slug])).status_code, 404)
 

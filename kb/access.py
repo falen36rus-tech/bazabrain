@@ -32,7 +32,7 @@ def allowed_audiences(user):
 
 def filled_article_filter():
     """A title alone is not enough to publish an article to anonymous visitors."""
-    return (
+    regular_content = (
         Q(summary__regex=r"\S")
         | Q(body__regex=r"\S")
         | Q(featured_video_url__regex=r"\S")
@@ -40,8 +40,8 @@ def filled_article_filter():
         | ~Q(network_video_path="")
         | Q(blocks__isnull=False, body_is_rich=False)
         | Q(attachments__isnull=False)
-        | Q(is_course=True, course_steps__isnull=False)
     )
+    return (Q(is_course=False) & regular_content) | Q(is_course=True, course_steps__isnull=False)
 
 
 def visible_sections(user):

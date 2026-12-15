@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light">
   <title>{% block title %}{{ site_name|default:"База знаний 1С" }}{% endblock %}</title>
   <link rel="stylesheet" href="{% static 'kb/site.css' %}?v=20261126-service-help">
-  <link rel="stylesheet" href="{% static 'kb/theme.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'kb/theme.css' %}?v=2">
   <script src="{% static 'kb/site.js' %}?v=20261001-tree" defer></script>
   <script src="{% static 'kb/theme.js' %}?v=1" defer></script>
 </head>
@@ -54,7 +54,7 @@
         {% if user.is_authenticated %}
           <details class="account-menu">
             <summary class="account-trigger" aria-label="Меню пользователя">
-              <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}</span>
+              <span class="avatar" aria-hidden="true">{{ user.username|slice:":1"|upper }}<span class="santa-hat"><i></i></span></span>
               <span class="account-name">{{ user.get_short_name|default:user.username }}</span>
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
             </summary>
