@@ -113,6 +113,8 @@ class DisciplineCourseTests(TestCase):
         page = self.client.get(self.course.get_absolute_url())
         self.assertContains(page, 'data-quiz-begin')
         self.assertNotContains(page, '<video')
+        self.assertNotContains(page, 'catalog-tabs')
+        self.assertContains(self.client.get(reverse('kb:home')), self.discipline.title)
         self.assertContains(self.client.get(self.subsection.get_absolute_url()), self.course.course_button_label)
         user = get_user_model().objects.create_user('quiz-only-user')
         self.client.force_login(user)
@@ -203,15 +205,19 @@ class KnowledgeBaseAccessTests(TestCase):
         cls.editor.groups.add(Group.objects.get(name=GROUP_EDITORS))
 
         cls.public_section = Section.objects.create(
+            catalog="discipline",
             title="Общие инструкции", slug="general", audience=AUDIENCE_STAFF
         )
         cls.manager_section = Section.objects.create(
+            catalog="discipline",
             title="Закрытый отдел руководителей", slug="management", audience=AUDIENCE_MANAGER
         )
         cls.developer_section = Section.objects.create(
+            catalog="discipline",
             title="Закрытый отдел разработчиков", slug="development", audience=AUDIENCE_DEVELOPER
         )
         cls.nested_section = Section.objects.create(
+            catalog="discipline",
             title="Дочерний раздел разработчиков", slug="development-child",
             parent=cls.developer_section, audience=AUDIENCE_STAFF,
         )
@@ -530,6 +536,8 @@ class KnowledgeBaseAccessTests(TestCase):
         self.assertNotContains(self.client.get(copied.get_absolute_url()), self.owner.username)
 
     def test_copy_destination_must_be_editable_discipline(self):
+        self.public_section.catalog = "main"
+        self.public_section.save(update_fields=["catalog"])
         discipline = Section.objects.create(
             title="Дисциплина руководителя", slug="manager-discipline", catalog="discipline",
         )

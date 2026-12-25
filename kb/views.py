@@ -24,6 +24,8 @@ SITE_NAME = "База знаний 1С"
 
 
 def base_context(request, *, sections=None, articles=None, service_slug="1c", catalog="main"):
+    if service_slug == "1c" and catalog != "discipline":
+        sections, articles, catalog = None, None, "discipline"
     sections = catalog_sections(request.user) if sections is None else sections
     sections = [section for section in sections if section.service_slug == service_slug and section.catalog == catalog]
     current_service = SERVICE_NAMES.get(service_slug, SERVICE_NAMES["1c"])
@@ -47,7 +49,7 @@ def base_context(request, *, sections=None, articles=None, service_slug="1c", ca
 
 
 def home(request):
-    return catalog_home(request, "1c", "main")
+    return catalog_home(request, "1c", "discipline")
 
 
 def service_home(request, slug):
