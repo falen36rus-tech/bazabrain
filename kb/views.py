@@ -101,7 +101,7 @@ def section_detail(request, slug):
     service_sections = [item for item in sections if item.service_slug == section.service_slug and item.catalog == section.catalog]
     articles = list(visible_articles(request.user, service_sections).filter(section_id=section.pk))
     context = base_context(request, sections=service_sections, service_slug=section.service_slug, catalog=section.catalog)
-    course = next((item for item in articles if item.is_course and item.course_steps.exists()), None)
+    course = next((item for item in articles if item.is_course and (item.course_steps.exists() or item.course_questions.exists())), None)
     context.update(
         section=section,
         current_section=section,
@@ -152,7 +152,7 @@ def article_detail(request, slug):
 def course_detail(request, slug):
     article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
     steps = list(article.course_steps.all())
-    if not steps and not request.user.is_staff:
+    if not steps and not article.course_questions.exists() and not request.user.is_staff:
         raise Http404
     questions = list(article.course_questions.prefetch_related("options"))
     if article.course_shuffle_questions:

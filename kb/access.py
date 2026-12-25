@@ -41,7 +41,7 @@ def filled_article_filter():
         | Q(blocks__isnull=False, body_is_rich=False)
         | Q(attachments__isnull=False)
     )
-    return (Q(is_course=False) & regular_content) | Q(is_course=True, course_steps__isnull=False)
+    return (Q(is_course=False) & regular_content) | (Q(is_course=True) & (Q(course_steps__isnull=False) | Q(course_questions__isnull=False)))
 
 
 def visible_sections(user):

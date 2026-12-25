@@ -46,6 +46,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let deadline = null;
   let tickInterval = null;
   let started = false;
+  const intro = root.querySelector('[data-quiz-intro]');
+  root.querySelector('[data-quiz-begin]')?.addEventListener('click', () => startQuiz());
   function showQuestion(index) {
     questionIndex = index;
     questions.forEach((question, i) => { question.hidden = i !== index; });
@@ -81,6 +83,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (!response.ok) throw new Error('start failed');
       const data = await response.json();
       started = true;
+      if (intro) intro.hidden = true;
       if (data.remaining === 0) return showExpired();
       form.hidden = false;
       expired.hidden = true;
@@ -100,7 +103,7 @@ document.addEventListener('DOMContentLoaded', () => {
       expired.querySelector('p').textContent = 'Не удалось начать тест. Проверьте соединение и попробуйте снова.';
     }
   }
-  root.addEventListener('course:quiz-open', () => { if (!started) startQuiz(); });
+  root.addEventListener('course:quiz-open', () => { if (!started && !intro) startQuiz(); });
   restart.addEventListener('click', () => startQuiz(true));
   quizPrevious.addEventListener('click', () => showQuestion(questionIndex - 1));
   quizNext.addEventListener('click', () => {
