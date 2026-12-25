@@ -107,6 +107,23 @@ class DisciplineCourseTests(TestCase):
         CourseAnswer.objects.create(question=question, text="Архив")
         return question, correct
 
+    def test_quiz_without_video_is_visible_and_can_be_repeated(self):
+        question, correct = self.make_question()
+        self.step.delete()
+        page = self.client.get(self.course.get_absolute_url())
+        self.assertContains(page, 'data-quiz-begin')
+        self.assertNotContains(page, '<video')
+        self.assertNotContains(page, 'catalog-tabs')
+        self.assertContains(self.client.get(reverse('kb:home')), self.discipline.title)
+        self.assertContains(self.client.get(self.subsection.get_absolute_url()), self.course.course_button_label)
+        user = get_user_model().objects.create_user('quiz-only-user')
+        self.client.force_login(user)
+        for _ in range(2):
+            self.client.post(reverse('kb:course_quiz_start', args=[self.course.slug]))
+            response = self.client.post(reverse('kb:course_quiz_submit', args=[self.course.slug]), {f'q_{question.pk}': correct.pk}, follow=True)
+            self.assertContains(response, 'Тест пройден')
+        self.assertEqual(CourseAttempt.objects.filter(user=user).count(), 2)
+
     def test_guest_finishes_without_result_or_saved_attempt(self):
         question, correct = self.make_question()
         page = self.client.get(self.course.get_absolute_url())
@@ -188,15 +205,19 @@ class KnowledgeBaseAccessTests(TestCase):
         cls.editor.groups.add(Group.objects.get(name=GROUP_EDITORS))
 
         cls.public_section = Section.objects.create(
+            catalog="discipline",
             title="Общие инструкции", slug="general", audience=AUDIENCE_STAFF
         )
         cls.manager_section = Section.objects.create(
+            catalog="discipline",
             title="Закрытый отдел руководителей", slug="management", audience=AUDIENCE_MANAGER
         )
         cls.developer_section = Section.objects.create(
+            catalog="discipline",
             title="Закрытый отдел разработчиков", slug="development", audience=AUDIENCE_DEVELOPER
         )
         cls.nested_section = Section.objects.create(
+            catalog="discipline",
             title="Дочерний раздел разработчиков", slug="development-child",
             parent=cls.developer_section, audience=AUDIENCE_STAFF,
         )
@@ -515,6 +536,8 @@ class KnowledgeBaseAccessTests(TestCase):
         self.assertNotContains(self.client.get(copied.get_absolute_url()), self.owner.username)
 
     def test_copy_destination_must_be_editable_discipline(self):
+        self.public_section.catalog = "main"
+        self.public_section.save(update_fields=["catalog"])
         discipline = Section.objects.create(
             title="Дисциплина руководителя", slug="manager-discipline", catalog="discipline",
         )

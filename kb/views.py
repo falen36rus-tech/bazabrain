@@ -24,6 +24,8 @@ SITE_NAME = "База знаний 1С"
 
 
 def base_context(request, *, sections=None, articles=None, service_slug="1c", catalog="main"):
+    if service_slug == "1c" and catalog != "discipline":
+        sections, articles, catalog = None, None, "discipline"
     sections = catalog_sections(request.user) if sections is None else sections
     sections = [section for section in sections if section.service_slug == service_slug and section.catalog == catalog]
     current_service = SERVICE_NAMES.get(service_slug, SERVICE_NAMES["1c"])
@@ -47,7 +49,7 @@ def base_context(request, *, sections=None, articles=None, service_slug="1c", ca
 
 
 def home(request):
-    return catalog_home(request, "1c", "main")
+    return catalog_home(request, "1c", "discipline")
 
 
 def service_home(request, slug):
@@ -101,7 +103,7 @@ def section_detail(request, slug):
     service_sections = [item for item in sections if item.service_slug == section.service_slug and item.catalog == section.catalog]
     articles = list(visible_articles(request.user, service_sections).filter(section_id=section.pk))
     context = base_context(request, sections=service_sections, service_slug=section.service_slug, catalog=section.catalog)
-    course = next((item for item in articles if item.is_course and item.course_steps.exists()), None)
+    course = next((item for item in articles if item.is_course and (item.course_steps.exists() or item.course_questions.exists())), None)
     context.update(
         section=section,
         current_section=section,
@@ -152,7 +154,7 @@ def article_detail(request, slug):
 def course_detail(request, slug):
     article = get_object_or_404(visible_articles(request.user), slug=slug, is_course=True)
     steps = list(article.course_steps.all())
-    if not steps and not request.user.is_staff:
+    if not steps and not article.course_questions.exists() and not request.user.is_staff:
         raise Http404
     questions = list(article.course_questions.prefetch_related("options"))
     if article.course_shuffle_questions:

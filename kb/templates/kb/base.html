@@ -90,7 +90,6 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5 19 19M19 5 5 19"/></svg>
         </button>
       </div>
-      {% if service_slug == '1c' %}<nav class="catalog-tabs" aria-label="Каталоги 1С"><a href="{% url 'kb:home' %}"{% if catalog == 'main' %} aria-current="page"{% endif %}>Разделы 1С</a><a href="{% url 'kb:disciplines' %}"{% if catalog == 'discipline' %} aria-current="page"{% endif %}>Дисциплины</a></nav>{% endif %}
       <a class="sidebar-home{% if request.path == home_url %} is-active{% endif %}" href="{{ home_url }}"{% if request.path == home_url %} aria-current="page"{% endif %}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V10Z"/><path d="M9 21v-7h6v7"/></svg>
         <span>Главная</span>
